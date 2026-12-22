@@ -29,6 +29,13 @@ try {
     && new Set([p.w[p.lie], ...p.alt]).size === 3 && !p.alt.includes(p.bad)));
   check("うそのページは、場所・うその言葉・札3枚（正しい言葉を含み、うその言葉は含まない）がそろう", badShape.length === 0, badShape.map((p) => p.id).join(","));
   check("どの巻にも、うその無いページが2〜4ページある", data.every((b) => { const n = b.pages.filter((p) => p.lie < 0).length; return n >= 2 && n <= 4; }));
+  {
+    // 2026-12-22 おもしろさ：数の札で、正解が大きさの真ん中のページが20ページ中18（9割）だった。「真ん中を選ぶ」だけで当たらないよう、札の数を直した
+    const val = (s) => { let m; if ((m = s.match(/(\d+)分の(\d+)/))) return +m[2] / +m[1]; if (!(m = s.match(/(\d+)/))) return null; let n = +m[1]; if (/万円/.test(s)) n *= 1e4; else if (/週間/.test(s)) n *= 7; else if (/か月/.test(s)) n *= 30; else if (/時間/.test(s)) n /= 24; else if (/年/.test(s)) n *= 365; return n; };
+    let n = 0, mid = 0, low = 0, high = 0;
+    for (const p of pages.filter((x) => x.lie >= 0)) { const v = [p.w[p.lie], ...p.alt].map(val); if (v.some((x) => x === null)) continue; n++; const sd = v.slice().sort((x, y) => x - y); if (v[0] === sd[1]) mid++; else if (v[0] === sd[0]) low++; else high++; }
+    check("数の札：正解が大きさの真ん中のページが5割以下（前は9割）・いちばん小さい・大きいも2割以上ずつ", n >= 15 && mid / n <= 0.5 && low / n >= 0.2 && high / n >= 0.2, `${n}ページ 真ん中${mid}・小${low}・大${high}`);
+  }
   check("各巻の最後のページ（大きな魔）には必ずうそがある", data.every((b) => b.pages[b.pages.length - 1].lie >= 0));
   const dupArt = data.flatMap((b) => b.pages.map((p) => p.art)).filter((a, i, xs) => xs.indexOf(a) !== i);
   check("同じ条文のページが重ならない", dupArt.length === 0, dupArt.join(","));
