@@ -13,6 +13,10 @@ const results = [];
 const check = (name, ok, detail = "") => results.push({ name, ok: !!ok, detail });
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+// 0時をまたぐ実行でも、検査の「今日」とページの「今日」がずれないよう、どの context も始めに決めた今日の昼で時計を止める（shared-workflows incidents/2026-12-01-qa-midnight-crossing.md）
+const PIN_DAY = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const unpinnedBrowser = Object.create(browser);
+{ const nc = browser.newContext.bind(browser); unpinnedBrowser.newContext = nc; browser.newContext = async (o) => { const c = await nc(o); await c.clock.setFixedTime(new Date(PIN_DAY + "T03:00:00Z")); return c; }; }
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
   const errors = [];
@@ -871,7 +875,7 @@ try {
   }
   try { // 引き継ぎコード（別の端末へ記録を移す。shared-workflows template/qa/transfer-check.mjs）
     const rec = { solved: { "ken-1": 1 }, days: { "2026-11-01": 6 }, kanpu: {}, ach: {} };
-    await checkTransfer({ browser, url, game: "usotsuki-roppo", sample: { "roppo-seal-v1": JSON.stringify(rec) }, check });
+    await checkTransfer({ browser: unpinnedBrowser, url, game: "usotsuki-roppo", sample: { "roppo-seal-v1": JSON.stringify(rec) }, check });
   } catch (e) { check("引き継ぎコード", false, e.message.split("\n")[0]); }
 } finally {
   await browser.close();
